@@ -1,12 +1,18 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="美妆工作台图标">
   <defs>
     <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#d6b072"/>
-      <stop offset="1" stop-color="#9a6c2b"/>
+      <stop offset="0" stop-color="#ebd2a0"/>
+      <stop offset="1" stop-color="#a2712e"/>
     </linearGradient>
+    <radialGradient id="h" cx="0.16" cy="0.10" r="0.75">
+      <stop offset="0" stop-color="#fff6e2" stop-opacity=".55"/>
+      <stop offset=".65" stop-color="#fff6e2" stop-opacity="0"/>
+    </radialGradient>
   </defs>
   <rect width="512" height="512" rx="112" ry="112" fill="url(#g)"/>
-  <circle cx="256" cy="256" r="158" fill="none" stroke="#ffffff" stroke-opacity=".92" stroke-width="13"/>
-  <line x1="205" y1="335" x2="318" y2="222" stroke="#ffffff" stroke-opacity=".94"
-        stroke-width="54" stroke-linecap="round"/>
+  <rect width="512" height="512" rx="112" ry="112" fill="url(#h)"/>
+  <circle cx="256" cy="256" r="152" fill="none" stroke="#ffffff" stroke-opacity=".93" stroke-width="17"/>
+  <line x1="206" y1="336" x2="312" y2="230" stroke="#ffffff" stroke-opacity=".95" stroke-width="60" stroke-linecap="round"/>
+  <line x1="248.4" y1="251.2" x2="290.8" y2="293.6" stroke="#b08240" stroke-width="5"/>
+  <polygon points="392,102 396.2,113.8 408,118 396.2,122.2 392,134 387.8,122.2 376,118 387.8,113.8" fill="#ffffff" fill-opacity=".95"/>
 </svg>

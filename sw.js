@@ -1,5 +1,5 @@
 /* Service Worker：离线缓存 */
-const CACHE = 'mua-workbench-v3';
+const CACHE = 'mua-workbench-v4';
 const ASSETS = [
   './',
   './index.html',
