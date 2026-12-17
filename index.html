@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#faf7f2">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="美妆工作台">
+  <title>美妆工作台</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <link rel="stylesheet" href="css/app.css">
+  <link rel="stylesheet" href="css/widgets.css">
+</head>
+<body>
+  <div id="desktop-tip">本工作台为手机 / 平板设计，请在移动设备上打开以获得最佳体验</div>
+  <main id="view" class="view"></main>
+  <button id="fab" class="fab" aria-label="快捷新增" hidden>＋</button>
+  <nav id="tabbar" class="tabbar">
+    <a href="#home" data-tab="home"><span class="ti">⌂</span><span>首页</span></a>
+    <a href="#schedule" data-tab="schedule"><span class="ti">▦</span><span>档期</span></a>
+    <a href="#finance" data-tab="finance"><span class="ti">¥</span><span>收支</span></a>
+    <a href="#works" data-tab="works"><span class="ti">◫</span><span>作品</span></a>
+    <a href="#me" data-tab="me"><span class="ti">☺</span><span>我的</span></a>
+  </nav>
+  <div id="sheet-root"></div>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="js/store.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/chart.js"></script>
+  <script src="js/pages/home.js"></script>
+  <script src="js/pages/schedule.js"></script>
+  <script src="js/pages/finance.js"></script>
+  <script src="js/pages/report.js"></script>
+  <script src="js/pages/works.js"></script>
+  <script src="js/pages/links.js"></script>
+  <script src="js/pages/me.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
