@@ -122,6 +122,16 @@
       navigator.storage.persist().catch(() => {});
     }
 
+    // 启动后清理历史遗留的孤儿图片（只清 1 小时前、且没有被任何作品引用的），并触发云同步
+    setTimeout(() => {
+      if (Store.cleanupOrphanImages) {
+        Store.cleanupOrphanImages(60 * 60 * 1000).catch(() => {});
+      }
+      if (global.Sync && global.Sync.onAppStart) {
+        try { global.Sync.onAppStart(); } catch (e) { /* 忽略 */ }
+      }
+    }, 1500);
+
     // 离开前落盘
     global.addEventListener('pagehide', () => {
       try { Store.persist(); } catch (e) {}

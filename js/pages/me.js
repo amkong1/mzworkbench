@@ -137,19 +137,26 @@
   async function exportBackup() {
     UI.toast('正在打包，请稍候…');
     try {
-      const payload = await Store.exportAll();
-      const txt = JSON.stringify(payload);
-      const blob = new Blob([txt], { type: 'application/json' });
+      // 逐张图片打包，内存里只留当前一张，图片多也不会卡死
+      let last = 0;
+      const blob = await Store.exportBackupBlob((done, total) => {
+        const now = Date.now();
+        if (done < total && now - last > 700) {
+          last = now;
+          UI.toast('正在打包 ' + done + ' / ' + total + ' 张…');
+        }
+      });
       const name = '美妆工作台备份_' + UI.todayStr() + '.json';
+      const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
+      a.href = url;
       a.download = name;
       document.body.appendChild(a);
       a.click();
       a.remove();
-      setTimeout(() => URL.revokeObjectURL(a.href), 8000);
+      setTimeout(() => URL.revokeObjectURL(url), 8000);
       Store.updateSettings({ lastBackupAt: new Date().toISOString() });
-      UI.toast('备份已导出（' + bytes(txt.length) + '）');
+      UI.toast('备份已导出（' + bytes(blob.size) + '）');
     } catch (e) {
       console.error(e);
       UI.toast('导出失败：' + (e.message || '未知错误'));
@@ -170,11 +177,17 @@
       });
       if (!ok) return;
       try {
-        const text = await f.text();
-        const payload = JSON.parse(text);
         UI.toast('正在导入…');
-        await Store.importAll(payload);
-        UI.toast('导入完成');
+        // 流式读取：图片逐张解析写入，不会把整个备份同时读进内存
+        let last = 0;
+        const res = await Store.importBackupFile(f, (done, total) => {
+          const now = Date.now();
+          if (done < total && now - last > 700) {
+            last = now;
+            UI.toast('正在导入 ' + Math.round(done / total * 100) + '%…');
+          }
+        });
+        UI.toast('导入完成' + (res && res.images ? '（' + res.images + ' 张图片）' : ''));
         global.App.refresh();
       } catch (e) {
         console.error(e);
@@ -188,12 +201,12 @@
     const el = view.querySelector('#storage-info');
     if (!el) return;
     const est = await Store.storageEstimate();
-    const imgs = await Store.getAllImages();
+    const imgCount = await Store.countImages();
     const d = Store.data();
     el.textContent = (est
       ? '已用 ' + bytes(est.usage) + (est.quota ? ' / 约 ' + bytes(est.quota) : '')
       : '无法获取') +
-      '　·　图片 ' + imgs.length + ' 张' +
+      '　·　图片 ' + imgCount + ' 张' +
       '　·　档期 ' + d.appointments.length +
       '　·　记录 ' + d.records.length;
   }
@@ -253,6 +266,9 @@
           '<button class="btn danger block" style="margin-top:12px" id="btn-clear">清空全部数据</button>' +
         '</div>' +
 
+        '<div class="section-title">云同步（GitHub 私有仓库）</div>' +
+        '<div class="card" id="sync-card"></div>' +
+
         '<div class="section-title">关于</div>' +
         '<div class="card">' +
           '<div class="row"><div class="grow"><div class="t">美妆工作台</div>' +
@@ -290,12 +306,13 @@
         });
         if (!ok2) return;
         Store.clearAll();
-        try { await Store.deleteImageFiles((await Store.getAllImages()).map(i => i.id)); } catch (e) {}
+        try { await Store.deleteImageFiles(await Store.getAllImageKeys()); } catch (e) {}
         UI.toast('已清空');
         global.App.refresh();
       };
 
       refreshStorage(view);
+      if (global.Sync && global.Sync.renderUI) global.Sync.renderUI(view.querySelector('#sync-card'));
     }
   };
 

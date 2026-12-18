@@ -3,15 +3,13 @@
   'use strict';
   const P = global.Pages = global.Pages || {};
   let cat = 'all';
-  const coverCache = new Map();
+  let galleryIO = null;
+  const PAGE_SIZE = 40;
 
   async function coverFor(w) {
     const first = (w.images || [])[0];
     if (!first) return null;
-    if (coverCache.has(first)) return coverCache.get(first);
-    const u = await Store.imageURL(first, true);
-    if (u) coverCache.set(first, u);
-    return u;
+    return Store.imageURL(first, true);
   }
 
   function worksOf() {
@@ -29,7 +27,8 @@
       images: []
     };
     let images = (w.images || []).slice();
-    let pending = []; // 新选择的 File
+    const origImages = images.slice();
+    let pending = []; // { file, url } 新选择的 File
 
     const wrap = document.createElement('div');
     wrap.innerHTML =
@@ -63,15 +62,15 @@
         };
         thumbs.appendChild(box);
       }
-      pending.forEach((f, i) => {
+      pending.forEach(p => {
         const box = document.createElement('div');
         box.className = 'th';
-        const u = URL.createObjectURL(f);
-        box.innerHTML = '<img src="' + u + '" alt="">' +
+        box.innerHTML = '<img src="' + p.url + '" alt="">' +
           '<button type="button" aria-label="移除">×</button>';
         box.querySelector('button').onclick = () => {
-          pending.splice(i, 1);
-          URL.revokeObjectURL(u);
+          const i = pending.indexOf(p);
+          if (i > -1) pending.splice(i, 1);
+          URL.revokeObjectURL(p.url);
           paintThumbs();
         };
         thumbs.appendChild(box);
@@ -87,7 +86,7 @@
     wrap.querySelector('#w-upload').onclick = () => fileInput.click();
     fileInput.onchange = () => {
       const files = Array.from(fileInput.files || []).slice(0, 9);
-      pending = pending.concat(files);
+      files.forEach(f => pending.push({ file: f, url: URL.createObjectURL(f) }));
       fileInput.value = '';
       paintThumbs();
     };
@@ -96,6 +95,10 @@
       title: isEdit ? '编辑作品' : '新增作品',
       content: wrap,
       okText: '保存',
+      onClose: () => {
+        pending.forEach(p => URL.revokeObjectURL(p.url));
+        pending = [];
+      },
       onOk: async ({ close, body, sheet }) => {
         const title = UI.val(body, '#w-title');
         if (!title) { UI.toast('请填写作品名称'); return false; }
@@ -103,8 +106,8 @@
         if (ok) { ok.disabled = true; ok.textContent = '保存中…'; }
         try {
           const newIds = [];
-          for (const f of pending) {
-            newIds.push(await Store.saveImageFile(f));
+          for (const p of pending.slice()) {
+            newIds.push(await Store.saveImageFile(p.file));
           }
           const payload = {
             title,
@@ -115,6 +118,11 @@
           };
           if (isEdit) Store.update('works', w.id, payload);
           else Store.add('works', payload);
+          // 编辑时被移除的旧图，保存后真正从 IndexedDB 删掉，避免孤儿图片占空间
+          const removed = origImages.filter(id => images.indexOf(id) === -1);
+          if (removed.length) {
+            try { await Store.deleteImageFiles(removed); } catch (e) { /* 下次启动会自动清理 */ }
+          }
           UI.toast(isEdit ? '已保存' : '作品已添加');
           global.App.refresh();
         } catch (e) {
@@ -231,25 +239,48 @@
         return;
       }
 
-      host.innerHTML = '<div class="gallery" id="g-grid"></div>';
+      host.innerHTML = '<div class="gallery" id="g-grid"></div>' +
+        '<button class="btn block" id="g-more" style="margin-top:12px">加载更多</button>';
       const grid = host.querySelector('#g-grid');
-      list.forEach(w => {
-        const item = document.createElement('div');
-        item.className = 'gitem';
-        item.innerHTML = '<div style="width:100%;height:100%;display:grid;place-items:center;' +
-          'color:var(--text-3);font-size:22px">◫</div>' +
-          '<div class="cap">' + UI.esc(w.title || '') + '</div>' +
-          ((w.images || []).length > 1 ? '<span class="cnt">' + w.images.length + ' 张</span>' : '');
-        item.onclick = () => openDetail(w);
-        grid.appendChild(item);
-        coverFor(w).then(u => {
-          if (!u) return;
-          const ph = item.firstElementChild;
-          if (ph) {
-            ph.outerHTML = '<img src="' + u + '" alt="' + UI.esc(w.title || '') + '" loading="lazy">';
-          }
+      const more = host.querySelector('#g-more');
+      let shown = 0;
+
+      if (galleryIO) { galleryIO.disconnect(); galleryIO = null; }
+
+      function appendBatch() {
+        const next = list.slice(shown, shown + PAGE_SIZE);
+        shown += next.length;
+        next.forEach(w => {
+          const item = document.createElement('div');
+          item.className = 'gitem';
+          item.innerHTML = '<div style="width:100%;height:100%;display:grid;place-items:center;' +
+            'color:var(--text-3);font-size:22px">◫</div>' +
+            '<div class="cap">' + UI.esc(w.title || '') + '</div>' +
+            ((w.images || []).length > 1 ? '<span class="cnt">' + w.images.length + ' 张</span>' : '');
+          item.onclick = () => openDetail(w);
+          grid.appendChild(item);
+          coverFor(w).then(u => {
+            if (!u) return;
+            const ph = item.firstElementChild;
+            if (ph) {
+              ph.outerHTML = '<img src="' + u + '" alt="' + UI.esc(w.title || '') + '">';
+            }
+          });
         });
-      });
+        if (shown >= list.length) {
+          if (more.parentNode) more.remove();
+          if (galleryIO) { galleryIO.disconnect(); galleryIO = null; }
+        }
+      }
+
+      more.onclick = appendBatch;
+      appendBatch();
+      if (more.parentNode && 'IntersectionObserver' in global) {
+        galleryIO = new IntersectionObserver(entries => {
+          if (entries.some(e => e.isIntersecting)) appendBatch();
+        }, { rootMargin: '300px' });
+        galleryIO.observe(more);
+      }
     }
   };
 
@@ -291,7 +322,6 @@
       });
       if (!ok) return;
       await Store.deleteImageFiles(w.images || []);
-      (w.images || []).forEach(id => coverCache.delete(id));
       Store.remove('works', w.id);
       sheet.close();
       UI.toast('已删除');
