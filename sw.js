@@ -1,5 +1,5 @@
 /* Service Worker：离线缓存 */
-const CACHE = 'mua-workbench-v4';
+const CACHE = 'mua-workbench-v6';
 const ASSETS = [
   './',
   './index.html',
@@ -9,6 +9,7 @@ const ASSETS = [
   './js/store.js',
   './js/ui.js',
   './js/chart.js',
+  './js/sync.js',
   './js/app.js',
   './js/pages/home.js',
   './js/pages/schedule.js',
